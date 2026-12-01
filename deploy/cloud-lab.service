@@ -1,0 +1,13 @@
+[Unit]
+Description=CloudDrive API
+After=network.target postgresql.service
+
+[Service]
+User=azureuser
+WorkingDirectory=/opt/cloud-lab/server
+EnvironmentFile=/opt/cloud-lab/server/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

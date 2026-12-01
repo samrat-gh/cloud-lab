@@ -1,4 +1,6 @@
 // URL of the server/ API. No secrets here.
-const API_URL = ["localhost", "127.0.0.1"].includes(location.hostname)
-  ? "http://localhost:3000"
-  : "https://samrat-drive.azurewebsites.net";
+// Local dev: separate server on :3000. Static Web Apps: App Service. VM (nginx proxies /api): same origin.
+const API_URL =
+  ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://localhost:3000"
+  : location.hostname.endsWith(".azurestaticapps.net") ? "https://samrat-drive.azurewebsites.net"
+  : "";
