@@ -1,8 +1,5 @@
-// Talks directly to Azure Blob Storage's REST API using a container SAS token.
-// No SDK, no backend — fetch() + native XML parsing is enough for list/upload/download/delete.
-
-const BASE_URL = `https://${AZURE_CONFIG.accountName}.blob.core.windows.net/${AZURE_CONFIG.containerName}`;
-const SAS = AZURE_CONFIG.sasToken; // includes leading "?"
+// Talks to the server/ API, which proxies to Azure Blob Storage.
+const fileUrl = name => `${API_URL}/api/files/${encodeURIComponent(name)}`;
 
 const fileListEl = document.getElementById("fileList");
 const emptyMsgEl = document.getElementById("emptyMsg");
@@ -29,14 +26,9 @@ function formatBytes(bytes) {
 async function listBlobs() {
   setStatus("Loading...");
   try {
-    const res = await fetch(`${BASE_URL}?restype=container&comp=list${SAS.replace("?", "&")}`);
+    const res = await fetch(`${API_URL}/api/files`);
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-    const xml = new DOMParser().parseFromString(await res.text(), "application/xml");
-    allBlobs = [...xml.querySelectorAll("Blobs > Blob")].map(b => ({
-      name: b.querySelector("Name").textContent,
-      size: Number(b.querySelector("Properties > Content-Length")?.textContent || 0),
-      lastModified: b.querySelector("Properties > Last-Modified")?.textContent || "",
-    }));
+    allBlobs = await res.json();
     setStatus("");
     render(allBlobs);
   } catch (err) {
@@ -69,7 +61,7 @@ function escapeHtml(s) {
 
 function downloadBlob(name) {
   const a = document.createElement("a");
-  a.href = `${BASE_URL}/${encodeURIComponent(name)}${SAS}`;
+  a.href = fileUrl(name);
   a.download = name;
   document.body.appendChild(a);
   a.click();
@@ -79,8 +71,8 @@ function downloadBlob(name) {
 async function deleteBlob(name) {
   if (!confirm(`Delete "${name}"?`)) return;
   try {
-    const res = await fetch(`${BASE_URL}/${encodeURIComponent(name)}${SAS}`, { method: "DELETE" });
-    if (!res.ok && res.status !== 202) throw new Error(`${res.status} ${res.statusText}`);
+    const res = await fetch(fileUrl(name), { method: "DELETE" });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     await listBlobs();
   } catch (err) {
     setStatus(`Delete failed: ${err.message}`, true);
@@ -91,15 +83,12 @@ async function uploadFile(file) {
   uploadBtn.disabled = true;
   setStatus(`Uploading ${file.name}...`);
   try {
-    const res = await fetch(`${BASE_URL}/${encodeURIComponent(file.name)}${SAS}`, {
+    const res = await fetch(fileUrl(file.name), {
       method: "PUT",
-      headers: {
-        "x-ms-blob-type": "BlockBlob",
-        "Content-Type": file.type || "application/octet-stream",
-      },
+      headers: { "Content-Type": file.type || "application/octet-stream" },
       body: file,
     });
-    if (!res.ok && res.status !== 201) throw new Error(`${res.status} ${res.statusText}`);
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     setStatus("");
     await listBlobs();
   } catch (err) {

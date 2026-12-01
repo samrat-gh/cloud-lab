@@ -1,5 +1,7 @@
-config.js
 vm/
 .claude/
 .DS_Store
 *.pem
+.env
+node_modules/
+*.bak
