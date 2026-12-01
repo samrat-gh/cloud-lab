@@ -1,0 +1,5 @@
+config.js
+vm/
+.claude/
+.DS_Store
+*.pem

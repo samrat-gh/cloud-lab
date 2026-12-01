@@ -1,0 +1,93 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: #f8f9fa;
+  color: #202124;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.search { flex: 1; }
+.search input {
+  width: 100%;
+  max-width: 720px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #eef1f4;
+  font-size: 14px;
+}
+.search input:focus { outline: 2px solid #4285F4; background: #fff; }
+.btn-primary {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 20px;
+  background: #4285F4;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-primary:hover { background: #3367d6; }
+.btn-primary:disabled { background: #9bbcf0; cursor: not-allowed; }
+
+main { max-width: 1000px; margin: 24px auto; padding: 0 24px; }
+
+.status {
+  min-height: 20px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #d93025;
+}
+.status.info { color: #1a73e8; }
+
+.file-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+.file-table th {
+  text-align: left;
+  font-size: 12px;
+  color: #5f6368;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e0e0e0;
+}
+.file-table td {
+  padding: 10px 16px;
+  font-size: 14px;
+  border-bottom: 1px solid #f1f1f1;
+}
+.file-table tr:hover { background: #f8f9fa; }
+.file-name { display: flex; align-items: center; gap: 10px; }
+.file-name svg { flex: none; }
+.row-actions { text-align: right; white-space: nowrap; }
+.row-actions button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: #1a73e8;
+}
+.row-actions button:hover { text-decoration: underline; }
+.row-actions .delete { color: #d93025; }
+
+.empty-msg { text-align: center; color: #5f6368; margin-top: 60px; }

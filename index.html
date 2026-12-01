@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudDrive</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" width="28" height="28"><path fill="#4285F4" d="M7.71 3.5L1.15 15l3.43 6h6.57l6.57-11.5-3.43-6z"/><path fill="#34A853" d="M11.15 21h6.56l3.43-6h-6.57z"/><path fill="#FBBC05" d="M4.58 21L1.15 15h6.57l3.43 6z"/></svg>
+      <span>CloudDrive</span>
+    </div>
+    <div class="search">
+      <input id="searchInput" type="text" placeholder="Search files">
+    </div>
+    <div class="actions">
+      <input id="fileInput" type="file" hidden>
+      <button id="uploadBtn" class="btn-primary">+ Upload</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="status" class="status"></div>
+    <table class="file-table">
+      <thead>
+        <tr><th>Name</th><th>Size</th><th>Last modified</th><th></th></tr>
+      </thead>
+      <tbody id="fileList"></tbody>
+    </table>
+    <p id="emptyMsg" class="empty-msg" hidden>No files yet. Upload something.</p>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
