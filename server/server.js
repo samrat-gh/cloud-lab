@@ -1,31 +1,32 @@
-// Thin proxy to Azure Blob Storage. Holds the SAS token so the browser never sees it.
-// No deps: node:http + fetch.
+// File bytes live in Azure Blob Storage (SAS token stays server-side);
+// file metadata lives in PostgreSQL.
 import http from "node:http";
 import { Readable } from "node:stream";
+import pg from "pg";
 
-const { AZURE_ACCOUNT, AZURE_CONTAINER, AZURE_SAS, PORT = 3000, CORS_ORIGIN = "*" } = process.env;
-if (!AZURE_ACCOUNT || !AZURE_CONTAINER || !AZURE_SAS) {
-  console.error("Set AZURE_ACCOUNT, AZURE_CONTAINER, AZURE_SAS (see .env.example)");
+const { AZURE_ACCOUNT, AZURE_CONTAINER, AZURE_SAS, DATABASE_URL, PORT = 3000, CORS_ORIGIN = "*" } = process.env;
+if (!AZURE_ACCOUNT || !AZURE_CONTAINER || !AZURE_SAS || !DATABASE_URL) {
+  console.error("Set AZURE_ACCOUNT, AZURE_CONTAINER, AZURE_SAS, DATABASE_URL (see .env.example)");
   process.exit(1);
 }
+
+const db = new pg.Pool({ connectionString: DATABASE_URL });
+await db.query(`CREATE TABLE IF NOT EXISTS files (
+  name TEXT PRIMARY KEY,
+  size BIGINT NOT NULL,
+  content_type TEXT,
+  last_modified TIMESTAMPTZ NOT NULL DEFAULT now()
+)`);
 
 const BASE_URL = `https://${AZURE_ACCOUNT}.blob.core.windows.net/${AZURE_CONTAINER}`;
 const SAS = AZURE_SAS.replace(/^\?/, "");
 const blobUrl = name => `${BASE_URL}/${encodeURIComponent(name)}?${SAS}`;
 
-const unescapeXml = s => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" }[e]));
-const tag = (xml, name) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1] ?? "";
-
-// ponytail: regex over Azure's fixed XML shape, single page (max 5000 blobs). Add NextMarker paging if container grows past that.
-async function listBlobs() {
-  const res = await fetch(`${BASE_URL}?restype=container&comp=list&${SAS}`);
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-  const xml = await res.text();
-  return [...xml.matchAll(/<Blob>([\s\S]*?)<\/Blob>/g)].map(([, b]) => ({
-    name: unescapeXml(tag(b, "Name")),
-    size: Number(tag(b, "Content-Length") || 0),
-    lastModified: tag(b, "Last-Modified"),
-  }));
+async function listFiles() {
+  const { rows } = await db.query(
+    `SELECT name, size::float8 AS size, last_modified AS "lastModified" FROM files ORDER BY last_modified DESC`
+  );
+  return rows;
 }
 
 async function readBody(req) {
@@ -42,9 +43,9 @@ async function handle(req, res) {
 
   const { pathname } = new URL(req.url, "http://x");
   if (pathname === "/api/files" && req.method === "GET") {
-    const blobs = await listBlobs();
+    const files = await listFiles();
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify(blobs));
+    return res.end(JSON.stringify(files));
   }
 
   const m = pathname.match(/^\/api\/files\/(.+)$/);
@@ -62,17 +63,27 @@ async function handle(req, res) {
   }
 
   if (req.method === "PUT") {
+    const body = await readBody(req);
+    const contentType = req.headers["content-type"] || "application/octet-stream";
     const blob = await fetch(blobUrl(name), {
       method: "PUT",
-      headers: { "x-ms-blob-type": "BlockBlob", "Content-Type": req.headers["content-type"] || "application/octet-stream" },
-      body: await readBody(req),
+      headers: { "x-ms-blob-type": "BlockBlob", "Content-Type": contentType },
+      body,
     });
-    return res.writeHead(blob.ok ? 201 : blob.status).end(blob.ok ? "" : blob.statusText);
+    if (!blob.ok) return res.writeHead(blob.status).end(blob.statusText);
+    await db.query(
+      `INSERT INTO files (name, size, content_type) VALUES ($1, $2, $3)
+       ON CONFLICT (name) DO UPDATE SET size = $2, content_type = $3, last_modified = now()`,
+      [name, body.length, contentType]
+    );
+    return res.writeHead(201).end();
   }
 
   if (req.method === "DELETE") {
     const blob = await fetch(blobUrl(name), { method: "DELETE" });
-    return res.writeHead(blob.ok ? 204 : blob.status).end(blob.ok ? "" : blob.statusText);
+    if (!blob.ok && blob.status !== 404) return res.writeHead(blob.status).end(blob.statusText);
+    await db.query("DELETE FROM files WHERE name = $1", [name]); // 404 blob: still drop stale row
+    return res.writeHead(204).end();
   }
 
   res.writeHead(405).end("Method not allowed");
